@@ -16,3 +16,15 @@ display:
 tui:
   vimMode: true
   vimModeDisplay: text
+memory:
+  backend: mnemopi
+autolearn:
+  enabled: false
+todo:
+  enabled: true
+github:
+  enabled: true
+plan:
+  autosave: true
+  autosaveDir: ~/.omp/plans
+proseOnlyThinking: false
