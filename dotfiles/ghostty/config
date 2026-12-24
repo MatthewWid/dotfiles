@@ -12,3 +12,10 @@ window-theme = ghostty
 confirm-close-surface = false
 # Keep mouse selections (including double-click word select) from auto-copying
 copy-on-select = false
+
+# Clickable links (Ctrl+click on Linux). Both are on by default; kept explicit.
+# Inside tmux with `mouse on`, tmux captures Ctrl+click, so use Ctrl+Shift+click
+# (Shift bypasses mouse reporting). Multi-line soft-wrapped URLs work natively
+# outside tmux; tmux panes only expose the first wrapped line, no config fixes it.
+link-url = true
+link-previews = true

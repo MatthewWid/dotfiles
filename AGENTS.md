@@ -1,12 +1,12 @@
 This repository contains my personal dotfiles. I am an experienced software engineer who mostly works on web-based application development.
 
-I primary work in TypeScript (JavaScript), Python and .NET.
+I primarily work in TypeScript (JavaScript), Python and .NET.
 
 ## Development Environment
 
 I have an entirely terminal-based setup.
 
-- Fedora 44 KD
+- Fedora 44 KDE
     - Occasionally dual-boot to Windows 11 with WSL 2 running Linux/Ubuntu
 - tmux
 - zsh + Oh My Zsh
@@ -20,9 +20,9 @@ I prefer using pnpm for JS/TS package management, but npm for global packages.
 
 I prefer using fnm for Node.js version management, but some projects I work on use nvm.
 
-Dropbox is running in the background of the Windows host which continually syncs my dotfiles to the cloud, though you may not see Dropbox appear in the WSL process list. Be prepared that you may be momentarily unable to modify files again just after they have been modified, as Dropbox holds a handle on the file while it is syncing.
+Dropbox is running in the background which continually syncs my dotfiles to the cloud (if in Linux, will usually be in `$HOME/Dropbox/`, if in WSL, keep in mind you may not see Dropbox appear in VM process list as it's running on the Windows host.) Be prepared that you may be momentarily unable to modify files again just after they have been modified, as Dropbox holds a handle on the file while it is syncing.
 
-When editing dotfiles, keep the GitHub repository checkout and the Dropbox copy in sync: changes made in either location must also be applied to the other.
+When editing dotfiles, keep the GitHub repository checkout and the Dropbox copy in sync: changes made in either location must also be applied to the other. Do this continually on each change you make so the repo and Dropbox copy (and the symlinked files) are always in sync.
 
 ### NeoVim
 
@@ -52,6 +52,10 @@ To test a change to `nvim/`: `nvim -u dotfiles/nvim/init.lua` does not work, sin
 does `require()` calls that depend on `stdpath("config")`, which does not follow `-u`. Instead:
 `ln -sfn <path-to-nvim-dir> ~/.config/nvim-test && NVIM_APPNAME=nvim-test nvim` for an isolated
 live test.
+
+## Screenshots
+
+Before taking any screenshot, verify the target window is in the foreground. If it is not, bring it to the foreground immediately before capturing, so unrelated windows are never captured.
 
 ## Commits
 
