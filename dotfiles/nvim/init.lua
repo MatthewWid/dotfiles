@@ -4,6 +4,14 @@
 vim.g.mapleader = "\\"
 vim.g.maplocalleader = "\\"
 
+-- ------------------------------------------------------------ Python provider
+
+-- Installed by the dotfiles setup script in a uv-managed venv (pynvim only).
+local python3_host_prog = vim.fn.expand("~/.local/share/nvim/python3/bin/python")
+if vim.fn.executable(python3_host_prog) == 1 then
+	vim.g.python3_host_prog = python3_host_prog
+end
+
 -- ------------------------------------------------------------ Module resolution
 
 -- Allow `require("plugins.foo")`, `require("options")`, etc. to resolve

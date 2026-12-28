@@ -54,7 +54,7 @@ dnf_install_all() {
 }
 
 # Run one shell command per item in the background, wait for them all, and
-# report (without aborting) any that failed. Safe for npm/pipx, whose caches
+# report (without aborting) any that failed. Safe for npm/uv, whose caches
 # handle concurrent access; NOT used for dnf (rpmdb lock) or dotnet tool
 # (shared manifest file) - see the header comment.
 run_parallel() {
@@ -77,12 +77,26 @@ npm_install_each() {
 	run_parallel "${cmds[@]}"
 }
 
-pipx_install_each() {
-	local pkg cmds=()
-	for pkg in "$@"; do
-		cmds+=("echo '  -> pipx install $pkg'; pipx install '$pkg'")
+uv_tool_install_each() {
+	local tool cmds=()
+	for tool in "$@"; do
+		cmds+=("echo '  -> uv tool install $tool'; uv tool install '$tool'")
 	done
 	run_parallel "${cmds[@]}"
+}
+
+# uv is used for global Python tools, the Neovim Python provider, and the
+# optional G560 GUI installer. Prefer an existing install, otherwise dnf.
+ensure_uv() {
+	if command -v uv &> /dev/null; then
+		return 0
+	fi
+	export PATH="$HOME/.local/bin:$PATH"
+	if command -v uv &> /dev/null; then
+		return 0
+	fi
+	dnf_install_all uv
+	command -v uv &> /dev/null
 }
 
 # Deliberately sequential - see header comment.
@@ -104,6 +118,7 @@ DO_BASE_PACKAGES=false; DO_ZSH=false; DO_NODE=false; DO_PYTHON=false
 DO_DOTNET_TOOLS=false; DO_GOLANG=false; DO_NVIM_PLUGINS=false; DO_RUST=false
 DO_TMUX_PLUGINS=false; DO_FZF=false; DO_EXTRA_CLI=false; DO_OMP=false
 DO_FONTS=false; DO_CHATGPT=false; DO_SSH=false; DO_DOCKER=false; DO_OLLAMA=false
+DO_G560=false
 
 echo
 echo "Every group of installs below can be skipped - answer now, the rest of the"
@@ -117,7 +132,7 @@ else
 	ask_yn "Install the main package list (dev tools, CLI utilities, etc. via dnf)?" && DO_BASE_PACKAGES=true
 	ask_yn "Install Oh My Zsh (theme + plugins)?" && DO_ZSH=true
 	ask_yn "Install Node.js, npm and the global npm packages?" && DO_NODE=true
-	ask_yn "Install Python global tools via pipx (autopep8, pyinstaller, poetry)?" && DO_PYTHON=true
+	ask_yn "Install Python global tools via uv (autopep8, pyinstaller, poetry)?" && DO_PYTHON=true
 	ask_yn "Install .NET global tools (csharp-ls, csharprepl, csharpier)?" && DO_DOTNET_TOOLS=true
 	ask_yn "Install Golang?" && DO_GOLANG=true
 	ask_yn "Sync NeoVim plugins (lazy.nvim)?" && DO_NVIM_PLUGINS=true
@@ -135,6 +150,7 @@ ask_yn "Install the ChatGPT CLI?" && DO_CHATGPT=true
 ask_yn "Generate a new SSH key (~/.ssh/id_ed25519)?" && DO_SSH=true
 ask_yn "Install Docker (native Engine on Linux or inside WSL)?" && DO_DOCKER=true
 ask_yn "Install Ollama?" && DO_OLLAMA=true
+ask_yn "Install the Logitech G560 Linux GUI app?" && DO_G560=true
 
 # --- Section: repos ----------------------------------------------------------
 # Fedora has no PPAs. dnf-plugins-core gives us `dnf config-manager`, RPM
@@ -174,15 +190,17 @@ section_update_packages() {
 #   redis-tools       -> redis (bundles redis-cli)
 #   tshark            -> wireshark-cli
 #   python3-venv      -> dropped; the venv module ships inside Fedora's python3 package
+#   pipx/python3-pip  -> replaced by uv (global Python tools + interpreter management)
+#   dotnet-sdk-9.0    -> dotnet-sdk-10.0 (9.0 is EOL; 10.0 is the supported LTS on Fedora 44)
 #   keynav            -> not in Fedora/RPM Fusion at all, only via a third-party COPR - see below
 
 DNF_PACKAGES=(
 	coreutils curl wget tree tmux tcpdump tar zip vim-enhanced nmap fastfetch
 	source-highlight less jq ca-certificates dos2unix net-tools figlet cowsay
-	xclip git bash-completion xdg-utils the_silver_searcher python3 python3-pip
-	pipx wslu ranger ffmpeg sqlite neovim bat xsel make cmake ninja-build
+	xclip git bash-completion xdg-utils the_silver_searcher python3 uv
+	wslu ranger ffmpeg sqlite neovim bat xsel make cmake ninja-build
 	gcc-c++ gdb shadow-utils xfsprogs cloc httpd-tools zsh qrencode httrack
-	wireshark-cli trash-cli dotnet-sdk-9.0 htop bind-utils redis ripgrep
+	wireshark-cli trash-cli dotnet-sdk-10.0 htop bind-utils redis ripgrep
 )
 
 section_install_packages() {
@@ -249,10 +267,11 @@ section_omp() {
 
 # --- Section: Python global packages -----------------------------------------
 
-PIPX_PACKAGES=(autopep8 pyinstaller poetry)
+UV_TOOLS=(autopep8 pyinstaller poetry)
 
 section_python() {
-	pipx_install_each "${PIPX_PACKAGES[@]}"
+	ensure_uv || { echo "  !! uv is not available, aborting Python tools section..." >&2; return 1; }
+	uv_tool_install_each "${UV_TOOLS[@]}"
 }
 
 # --- Section: .NET global tools ----------------------------------------------
@@ -266,17 +285,28 @@ section_dotnet() {
 # --- Section: Golang ----------------------------------------------------------
 
 section_golang() {
-	wget https://go.dev/dl/go1.24.2.linux-amd64.tar.gz \
+	local version tarball
+	version=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -n1) \
+		|| { echo "  !! Could not determine the latest Go version, aborting Go section..." >&2; return 1; }
+	tarball="${version}.linux-amd64.tar.gz"
+	wget "https://go.dev/dl/${tarball}" \
 		|| { echo "  !! Go download failed, aborting Go section..." >&2; return 1; }
-	sudo tar -C /usr/local -xzf go1.24.2.linux-amd64.tar.gz || echo "  !! Go extract failed, continuing..." >&2
-	rm -f go1.24.2.linux-amd64.tar.gz
+	sudo rm -rf /usr/local/go
+	sudo tar -C /usr/local -xzf "${tarball}" || echo "  !! Go extract failed, continuing..." >&2
+	rm -f "${tarball}"
 }
 
 # --- Section: NeoVim plugins ---------------------------------------------------
 # (lazy.nvim self-bootstraps from init.lua on first launch)
 
+# pynvim lives in its own uv-managed venv referenced by nvim/init.lua
+# (vim.g.python3_host_prog) - no system/user pip required.
 section_neovim_plugins() {
-	DISPLAY= python3 -m pip install --user --upgrade pynvim || echo "  !! pynvim install failed, continuing..." >&2
+	ensure_uv || { echo "  !! uv is not available, cannot set up the Neovim Python provider..." >&2; return 1; }
+	local pyvenv="$HOME/.local/share/nvim/python3"
+	uv venv --clear "$pyvenv" \
+		&& uv pip install --python "$pyvenv/bin/python" --upgrade pynvim \
+		|| echo "  !! pynvim install failed, continuing..." >&2
 	nvim --headless "+Lazy! sync" +qa || echo "  !! Neovim plugin sync failed, continuing..." >&2
 }
 
@@ -321,9 +351,12 @@ section_htmlq() {
 }
 
 section_yq() {
-	wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O /usr/bin/yq \
-		&& sudo chmod +x /usr/bin/yq \
+	local tmp
+	tmp=$(mktemp) || return 1
+	wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O "$tmp" \
+		&& sudo install -m 0755 "$tmp" /usr/bin/yq \
 		|| echo "  !! yq install failed, continuing..." >&2
+	rm -f "$tmp"
 }
 
 # --- Section: locale ----------------------------------------------------------
@@ -419,6 +452,25 @@ section_ollama() {
 	done
 }
 
+# --- Section (optional): Logitech G560 Linux GUI --------------------------------
+
+G560_REPO_URL="git@github.com:MatthewWid/Logitech-G560-Linux-GUI.git"
+G560_DIR="$HOME/dev/Logitech-G560-Linux-GUI"
+
+section_g560() {
+	ensure_uv || { echo "  !! uv is required to install the G560 app, aborting G560 section..." >&2; return 1; }
+	if [ -d "$G560_DIR/.git" ]; then
+		git -C "$G560_DIR" pull --ff-only \
+			|| echo "  !! Could not update the existing G560 checkout, installing it as-is..." >&2
+	else
+		mkdir -p "$(dirname "$G560_DIR")"
+		git clone "$G560_REPO_URL" "$G560_DIR" \
+			|| { echo "  !! G560 clone failed, aborting G560 section..." >&2; return 1; }
+	fi
+	"$G560_DIR/scripts/install.sh" \
+		|| { echo "  !! G560 install failed, continuing..." >&2; return 1; }
+}
+
 # --- Section (optional): SSH keys ---------------------------------------------
 
 section_ssh_keys() {
@@ -427,7 +479,11 @@ section_ssh_keys() {
 		return 0
 	fi
 	mkdir -p ~/.ssh
-	ssh-keygen -q -N "" -t ed25519 -a 100 -f ~/.ssh/id_ed25519 <<< "n" > /dev/null \
+	# Ed25519 is the current default recommendation (OpenSSH, GitHub). The
+	# hybrid post-quantum mldsa44-ed25519 type (OpenSSH 10.6+) isn't accepted
+	# by GitHub yet, so stick with Ed25519. -C "" keeps any name/email out of
+	# the key comment.
+	ssh-keygen -q -N "" -t ed25519 -a 100 -C "" -f ~/.ssh/id_ed25519 <<< "n" > /dev/null \
 		|| echo "  !! SSH key generation failed, continuing..." >&2
 }
 
@@ -457,9 +513,7 @@ $DO_OMP && run_section "Installing Oh My Pi (omp)" section_omp
 $DO_PYTHON && run_section "Installing Python global packages" section_python
 $DO_DOTNET_TOOLS && run_section "Installing .NET global tools" section_dotnet
 $DO_GOLANG && run_section "Installing Golang" section_golang
-$DO_NVIM_PLUGINS && run_section "Installing NeoVim plugins" section_neovim_plugins
 $DO_RUST && run_section "Installing Rust" section_rust
-$DO_TMUX_PLUGINS && run_section "Installing tmux plugin manager" section_tmux_plugins
 $DO_FZF && run_section "Installing fzf" section_fzf
 $DO_CHATGPT && run_section "Installing ChatGPT CLI" section_chatgpt_cli
 $DO_EXTRA_CLI && run_section "Installing htmlq" section_htmlq
@@ -468,7 +522,11 @@ run_section "Configuring locale" section_locale
 $DO_DOCKER && run_section "Setting up Docker" section_docker
 $DO_OLLAMA && run_section "Installing Ollama" section_ollama
 $DO_SSH && run_section "Generating SSH keys" section_ssh_keys
+$DO_G560 && run_section "Installing Logitech G560 GUI" section_g560
 run_section "Fetching dotfiles and scripts" section_dotfiles
+# These read the fetched dotfiles (~/.config/nvim, ~/.tmux.conf), so run after the fetch.
+$DO_NVIM_PLUGINS && run_section "Installing NeoVim plugins" section_neovim_plugins
+$DO_TMUX_PLUGINS && run_section "Installing tmux plugin manager" section_tmux_plugins
 run_section "Setting zsh as default shell" section_chsh
 
 echo

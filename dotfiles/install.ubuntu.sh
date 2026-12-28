@@ -1,6 +1,7 @@
-#!/bin/sh
+#!/bin/bash
 
 sudo -v
+export PATH="$HOME/.local/bin:$PATH"
 
 echo "=== Dotfile and fresh machine setup by Matt W. ==="
 echo -e "\
@@ -11,28 +12,37 @@ echo -e "\
 read -p "Are you sure you want to continue? (y/n) " -n 1 -r
 echo
 
-if ! echo "$REPLY" | egrep -q "^[Yy]$"; then
+if ! [[ $REPLY =~ ^[Yy]$ ]]; then
 	exit 0
 fi
 
-export DEBIAN_FRONTEND=noninteractive 
+echo
+read -p "Install the Logitech G560 Linux GUI app? (y/n) " -n 1 -r
+echo
+DO_G560=false
+[[ $REPLY =~ ^[Yy]$ ]] && DO_G560=true
+
+export DEBIAN_FRONTEND=noninteractive
 
 # Update packages
 echo "== Updating packages =="
-sudo apt -y install software-properties-common
+sudo apt-get -y install software-properties-common
 sudo add-apt-repository -y ppa:neovim-ppa/unstable
 sudo add-apt-repository -y multiverse
-sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-sudo add-apt-repository -y ppa:wslutilities/wslu
-sudo add-apt-repository -y ppa:dotnet/backports
-sudo apt update
-sudo apt -y upgrade
-sudo apt autoremove
-sudo apt autoclean
+sudo apt-get update
+sudo apt-get -y upgrade
+sudo apt-get -y autoremove
+sudo apt-get -y autoclean
 
 # Install packages
+# Notes on updates for Ubuntu 26.04:
+#   neofetch -> fastfetch (neofetch is gone from the archive)
+#   pipx/python3-pip -> uv (installed via the official installer below)
+#   dotnet-sdk-9.0 -> dotnet-sdk-10.0 (9.0 is EOL; 10.0 is in the Ubuntu 26.04 archive)
+#   g++-14 -> g++ (Ubuntu 26.04 defaults to GCC 15; no symlink hack needed)
+#   wslu -> removed (discontinued upstream, no longer in Ubuntu 26.04)
 echo "== Installing new packages =="
-sudo apt -y install \
+sudo apt-get -y install \
 	coreutils \
 	curl \
 	wget \
@@ -43,7 +53,7 @@ sudo apt -y install \
 	zip \
 	vim \
 	nmap \
-	neofetch \
+	fastfetch \
 	software-properties-common \
 	source-highlight \
 	less \
@@ -59,10 +69,7 @@ sudo apt -y install \
 	xdg-utils \
 	silversearcher-ag \
 	python3 \
-	python3-pip \
 	python3-venv \
-	pipx \
-	wslu \
 	ranger \
 	ffmpeg \
 	sqlite3 \
@@ -73,7 +80,7 @@ sudo apt -y install \
 	make \
 	cmake \
 	ninja-build \
-	g++-14 \
+	g++ \
 	gdb \
 	uidmap \
 	xfsprogs \
@@ -85,20 +92,31 @@ sudo apt -y install \
 	httrack \
 	tshark \
 	trash-cli \
-	dotnet-sdk-9.0 \
+	dotnet-sdk-10.0 \
 	htop \
 	dnsutils \
-	redis-tools
+	redis-tools \
+	ripgrep
+
+# uv: global Python tools, the Neovim Python provider and the G560 installer
+echo "== Installing uv =="
+if ! command -v uv >/dev/null 2>&1; then
+	curl -LsSf https://astral.sh/uv/install.sh | sh
+	export PATH="$HOME/.local/bin:$PATH"
+fi
 
 sudo -v
 
 # Install Oh My Zsh
+echo "== Installing Oh My Zsh =="
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
 
 # Install zsh common theme
+echo "== Installing zsh theme =="
 zsh -i -c "wget -O \$ZSH_CUSTOM/themes/common.zsh-theme https://raw.githubusercontent.com/jackharrisonsherlock/common/master/common.zsh-theme"
 
 # Install Oh My Zsh plugins
+echo "== Installing zsh plugins =="
 zsh -i -c "git clone https://github.com/jeffreytse/zsh-vi-mode \$ZSH_CUSTOM/plugins/zsh-vi-mode"
 
 sudo -v
@@ -109,6 +127,7 @@ curl -fsSL https://fnm.vercel.app/install | bash
 export PATH="$HOME/.local/share/fnm:$PATH"
 eval "$(fnm env --use-on-cd --shell bash)"
 fnm install --lts
+eval "$(fnm env --use-on-cd --shell bash)"
 npm install -g \
 	npm@latest \
 	pnpm \
@@ -129,49 +148,47 @@ curl -fsSL https://omp.sh/install | sh
 
 sudo -v
 
-# Python and global packages
-echo "== Installing Python and global packages =="
-pipx install autopep8 pyinstaller poetry
+# Python global tools via uv
+echo "== Installing Python global tools =="
+for tool in autopep8 pyinstaller poetry; do
+	echo "  -> uv tool install $tool"
+	uv tool install "$tool" || echo "  !! uv tool install '$tool' failed, continuing..." >&2
+done
 
 # Dotnet and global packages
-echo "== Installing .NET and global packages =="
+echo "== Installing .NET global tools =="
 dotnet tool install --global csharp-ls
 dotnet tool install --global csharprepl
 dotnet tool install --global csharpier
 
 sudo -v
 
-# Install Golang
+# Install Golang (latest stable)
 echo "== Installing Golang =="
-wget https://go.dev/dl/go1.24.2.linux-amd64.tar.gz
-sudo tar -C /usr/local -xzf go1.24.2.linux-amd64.tar.gz
-rm go1.24.2.linux-amd64.tar.gz
-
-# NeoVim plugin install without opening interactively
-# (lazy.nvim self-bootstraps from init.lua on first launch)
-echo "== Installing NeoVim plugins =="
-DISPLAY= python3 -v -m pip install --user --upgrade pynvim
-nvim --headless "+Lazy! sync" +qa
+go_version=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -n1)
+if [ -n "$go_version" ]; then
+	go_tarball="${go_version}.linux-amd64.tar.gz"
+	wget "https://go.dev/dl/${go_tarball}" && \
+		sudo rm -rf /usr/local/go && \
+		sudo tar -C /usr/local -xzf "${go_tarball}" && \
+		rm -f "${go_tarball}"
+else
+	echo "  !! Could not determine the latest Go version, skipping Go install..." >&2
+fi
 
 sudo -v
 
 # Install Rust
 echo "== Installing Rust =="
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-source $HOME/.cargo/env
+source "$HOME/.cargo/env"
 
 sudo -v
-
-# Install tmux plugin manager
-echo "== Installing tmux plugin manager =="
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
-tmux source ~/.tmux.conf
-~/.tmux/plugins/tpm/bin/install_plugins
 
 # Install fzf
 echo "== Installing fzf =="
 git clone --depth 1 https://github.com/junegunn/fzf.git ~/.fzf && \
-~/.fzf/install --all
+	~/.fzf/install --all
 
 # Install ChatGPT CLI
 echo "== Installing ChatGPT CLI =="
@@ -204,26 +221,20 @@ until ollama list >/dev/null 2>&1; do
 done
 
 # Install htmlq
-cargo install htmlq
+echo "== Installing htmlq =="
+cargo install htmlq || echo "  !! htmlq install failed, continuing..." >&2
 
 # Install yq
 echo "== Installing yq =="
-wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O /usr/bin/yq && \
-	chmod +x /usr/bin/yq
+yq_tmp=$(mktemp) && \
+	wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O "$yq_tmp" && \
+	sudo install -m 0755 "$yq_tmp" /usr/bin/yq \
+	|| echo "  !! yq install failed, continuing..." >&2
+rm -f "$yq_tmp"
 
 # Link batcat binary to bat
 echo "== Symlinking bat binary to proper path =="
-sudo ln -s $(which batcat) /usr/bin/bat
-
-# Install ripgrep without conflicts with bat
-echo "== Installing ripgrep without conflicts =="
-sudo apt-get download ripgrep
-sudo dpkg --force-overwrite -i ripgrep*.deb
-rm ripgrep*.deb
-
-# Symlink the latest g++ executable
-echo "== Symlinking g++ to latest version =="
-sudo ln -sf $(which g++-14) $(which g++)
+sudo ln -sf "$(command -v batcat)" /usr/local/bin/bat
 
 # Update font cache to use Microsoft fonts
 sudo fc-cache -f
@@ -232,15 +243,15 @@ sudo fc-cache -f
 sudo locale-gen en_US en_US.UTF-8
 sudo dpkg-reconfigure --frontend noninteractive locales
 
-# Docker completions
-if command -v docker &> /dev/null; then
-	mkdir -p ~/.oh-my-zsh/completions
-	docker completion zsh > ~/.oh-my-zsh/completions/_docker
-fi
-
-# Generate local SSH keys
+# Generate local SSH keys (Ed25519; -C "" keeps any name/email out of the key)
 echo "== Generating SSH keys =="
-ssh-keygen -q -N "" -t ed25519 -a 100 -f ~/.ssh/id_ed25519 <<< "n" > /dev/null
+if [ ! -f ~/.ssh/id_ed25519 ]; then
+	mkdir -p ~/.ssh
+	ssh-keygen -q -N "" -t ed25519 -a 100 -C "" -f ~/.ssh/id_ed25519 <<< "n" > /dev/null \
+		|| echo "  !! SSH key generation failed, continuing..." >&2
+else
+	echo "  ~/.ssh/id_ed25519 already exists - leaving it alone."
+fi
 
 sudo -v
 
@@ -249,7 +260,43 @@ echo "== Fetching dotfiles and scripts =="
 curl -sL https://raw.githubusercontent.com/MatthewWid/dotfiles/refs/heads/master/dotfiles/sync | bash -s -- fetch
 touch ~/.hushlogin
 
+# These read the fetched dotfiles (~/.config/nvim, ~/.tmux.conf), so run after the fetch.
+echo "== Installing NeoVim plugins =="
+nvim_pyvenv="$HOME/.local/share/nvim/python3"
+uv venv --clear "$nvim_pyvenv" && \
+	uv pip install --python "$nvim_pyvenv/bin/python" --upgrade pynvim \
+	|| echo "  !! pynvim install failed, continuing..." >&2
+nvim --headless "+Lazy! sync" +qa || echo "  !! Neovim plugin sync failed, continuing..." >&2
+
+echo "== Installing tmux plugin manager =="
+git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm || echo "  !! tpm clone failed, continuing..." >&2
+tmux source ~/.tmux.conf || echo "  !! tmux source failed, continuing..." >&2
+~/.tmux/plugins/tpm/bin/install_plugins || echo "  !! tmux plugin install failed, continuing..." >&2
+
+# Docker completions
+if command -v docker &> /dev/null; then
+	mkdir -p ~/.oh-my-zsh/completions
+	docker completion zsh > ~/.oh-my-zsh/completions/_docker
+fi
+
+# Optional: Logitech G560 Linux GUI
+if $DO_G560; then
+	echo "== Installing Logitech G560 GUI =="
+	G560_DIR="$HOME/dev/Logitech-G560-Linux-GUI"
+	if [ -d "$G560_DIR/.git" ]; then
+		git -C "$G560_DIR" pull --ff-only || echo "  !! Could not update the existing G560 checkout, installing it as-is..." >&2
+	else
+		mkdir -p "$(dirname "$G560_DIR")"
+		git clone git@github.com:MatthewWid/Logitech-G560-Linux-GUI.git "$G560_DIR" \
+			|| echo "  !! G560 clone failed, continuing..." >&2
+	fi
+	if [ -x "$G560_DIR/scripts/install.sh" ]; then
+		"$G560_DIR/scripts/install.sh" || echo "  !! G560 install failed, continuing..." >&2
+	fi
+fi
+
 # Set zsh as default shell
-chsh -s $(which zsh)
+echo "== Setting zsh as default shell =="
+chsh -s "$(which zsh)"
 
 echo "== Done! =="

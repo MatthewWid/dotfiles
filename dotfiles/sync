@@ -65,6 +65,9 @@ run() {
 		exit 1
 	fi
 
+	# ZSH_CUSTOM is normally only set inside an interactive zsh session.
+	ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+
 	setup $1 .tmux.conf & \
 	setup $1 .gitignore-global & \
 	setup $1 .gitconfig & \
