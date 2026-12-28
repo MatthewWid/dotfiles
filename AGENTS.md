@@ -75,6 +75,6 @@ If you ever write a commit to this repository, please use the following format:
 chore: manual backup - Day, DD Mon YYYY HH:MM:SS GMT
 ```
 
-Use the `manual_backup` zsh function to stage all changes and commit with this message.
+Use the `manual_backup` zsh function to commit with this message.
 
 NEVER push changes to the remote without asking.

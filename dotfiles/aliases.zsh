@@ -102,7 +102,7 @@ function uncorrupt() { mv "$1" "$1.bad"; strings "$1.bad" > "$1"; }
 function led() { watch -n 15 "sudo python $HOME/dev/g560-led/g560-led.py solid E86100"; } # COLOR: ORANGE
 
 # Dotfiles
-function manual_backup() { git add -A && git commit -m "chore: manual backup - $(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')" "$@"; }
+function manual_backup() { git commit -m "chore: manual backup - $(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')" "$@"; }
 DOTFILES_BASE_URL="https://raw.githubusercontent.com/MatthewWid/dotfiles/refs/heads/master/dotfiles"
 function getdotfile() { wget -O "${2:-$1}" "$DOTFILES_BASE_URL/$1"; }
 function getignore() { wget --quiet -O .gitignore "https://github.com/github/gitignore/raw/refs/heads/main/$1.gitignore"; }
