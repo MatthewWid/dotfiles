@@ -77,4 +77,4 @@ chore: manual backup - Day, DD Mon YYYY HH:MM:SS GMT
 
 Use the `manual_backup` zsh function to commit with this message.
 
-NEVER push changes to the remote without asking.
+NEVER push changes to the remote without asking or being EXPLICITLY prompted to do so.
