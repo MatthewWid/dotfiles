@@ -97,6 +97,9 @@ function vjson() { v "$(cat /dev/urandom | LC_ALL=C tr -dc a-zA-Z0-9 | head -c 1
 function gitupdateall() { find . -type d -depth 1 -exec git --git-dir={}/.git --work-tree=$PWD/{} pull origin $(git_main_branch) \;; }
 function urlencode() { printf %s "$1" | jq -s -R -r @uri; }
 function awscheck() { aws sts get-caller-identity; }
+# Get IP of my DO Droplet
+alias doip="doctl compute droplet get 371777690 --format PublicIPv4 --no-header"
+
 function delzone() { find . -name '*:Zone.Identifier' -delete; }
 function uncorrupt() { mv "$1" "$1.bad"; strings "$1.bad" > "$1"; }
 function led() { watch -n 15 "sudo python $HOME/dev/g560-led/g560-led.py solid E86100"; } # COLOR: ORANGE
