@@ -33,12 +33,25 @@ alias cp="cp -r"
 alias htmlq="htmlq --pretty"
 alias rp="realpath"
 
-# Command shortcuts
+# Command shortcuts/aliases
 alias v="$EDITOR"
 alias v.="v ."
 alias d="mkdir -p"
+alias c="cd"
 alias cd-="cd -"
-alias r="rm -rf"
+function r() {
+  local reply
+  read -k 1 -r "reply?Permanently delete files/folders? (r/R/y/Y/n/N) "
+  print
+  if [[ $reply == [rRyY] ]]; then
+    command rm -rf "$@"
+  else
+    return 1
+  fi
+}
+if [[ -o interactive ]] && (( $+functions[compdef] )); then
+  compdef _files r
+fi
 alias re="ranger_cd"
 alias li="lorem-ipsum"
 alias sha="sha256sum"
