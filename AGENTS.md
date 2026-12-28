@@ -20,9 +20,11 @@ I prefer using pnpm for JS/TS package management, but npm for global packages.
 
 I prefer using fnm for Node.js version management, but some projects I work on use nvm.
 
-Dropbox is running in the background which continually syncs my dotfiles to the cloud (if in Linux, will usually be in `$HOME/Dropbox/`, if in WSL, keep in mind you may not see Dropbox appear in VM process list as it's running on the Windows host.) Be prepared that you may be momentarily unable to modify files again just after they have been modified, as Dropbox holds a handle on the file while it is syncing.
+Dropbox is running in the background which continually syncs my dotfiles to the cloud (if in Linux, will usually be in `$HOME/Dropbox/dotfiles`, if in WSL, keep in mind you may not see Dropbox appear in VM process list as it's running on the Windows host.) Be prepared that you may be momentarily unable to modify files again just after they have been modified, as Dropbox holds a handle on the file while it is syncing.
 
 When editing dotfiles, keep the GitHub repository checkout and the Dropbox copy in sync: changes made in either location must also be applied to the other. Do this continually on each change you make so the repo and Dropbox copy (and the symlinked files) are always in sync.
+
+When making changes to my dotfiles, immediately load the output of `ls ./dotfiles` into your context.
 
 ### NeoVim
 
@@ -72,5 +74,7 @@ If you ever write a commit to this repository, please use the following format:
 ```
 chore: manual backup - Day, DD Mon YYYY HH:MM:SS GMT
 ```
+
+Use the `manual_backup` zsh function to stage all changes and commit with this message.
 
 NEVER push changes to the remote without asking.
