@@ -98,7 +98,7 @@ function gitupdateall() { find . -type d -depth 1 -exec git --git-dir={}/.git --
 function urlencode() { printf %s "$1" | jq -s -R -r @uri; }
 function awscheck() { aws sts get-caller-identity; }
 # Get IP of my DO Droplet
-alias doip="doctl compute droplet get 371777690 --format PublicIPv4 --no-header"
+alias doip="doctl compute droplet get 371777690 --template '{{.PublicIPv4}}'; echo"
 
 function delzone() { find . -name '*:Zone.Identifier' -delete; }
 function uncorrupt() { mv "$1" "$1.bad"; strings "$1.bad" > "$1"; }
