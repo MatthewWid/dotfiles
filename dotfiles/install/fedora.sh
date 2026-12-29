@@ -19,9 +19,13 @@ fi
 
 # --- Helpers ---------------------------------------------------------------
 
+# Numbered yes/no prompt; Q_TOTAL is set before each question block (it can
+# change when picking individually rather than taking all defaults).
+Q_NUM=0; Q_TOTAL=0
 ask_yn() {
 	local prompt="$1" reply
-	read -p "$prompt (y/n) " reply
+	Q_NUM=$((Q_NUM + 1))
+	read -p "$prompt ($Q_NUM/$Q_TOTAL) (y/n) " reply
 	[[ $reply =~ ^[Yy] ]]
 }
 
@@ -118,17 +122,20 @@ DO_BASE_PACKAGES=false; DO_ZSH=false; DO_NODE=false; DO_PYTHON=false
 DO_DOTNET_TOOLS=false; DO_GOLANG=false; DO_NVIM_PLUGINS=false; DO_RUST=false
 DO_TMUX_PLUGINS=false; DO_FZF=false; DO_EXTRA_CLI=false; DO_OMP=false
 DO_FONTS=false; DO_CHATGPT=false; DO_SSH=false; DO_DOCKER=false; DO_OLLAMA=false
-DO_G560=false
+DO_G560=false; DO_GUITAR_PRO=false
 
 echo
 echo "Every group of installs below can be skipped - answer now, the rest of the"
 echo "script runs unattended after this."
 echo
+# 1 defaults question + 6 extra bits + Guitar Pro = 8 (20 when picking individually)
+Q_NUM=0; Q_TOTAL=8
 if ask_yn "Install everything below with its defaults? (fastest - answer 'n' to pick individually)"; then
 	DO_BASE_PACKAGES=true; DO_ZSH=true; DO_NODE=true; DO_PYTHON=true
 	DO_DOTNET_TOOLS=true; DO_GOLANG=true; DO_NVIM_PLUGINS=true; DO_RUST=true
 	DO_TMUX_PLUGINS=true; DO_FZF=true; DO_EXTRA_CLI=true; DO_OMP=true
 else
+	Q_TOTAL=20
 	ask_yn "Install the main package list (dev tools, CLI utilities, etc. via dnf)?" && DO_BASE_PACKAGES=true
 	ask_yn "Install Oh My Zsh (theme + plugins)?" && DO_ZSH=true
 	ask_yn "Install Node.js, npm and the global npm packages?" && DO_NODE=true
@@ -151,6 +158,7 @@ ask_yn "Generate a new SSH key (~/.ssh/id_ed25519)?" && DO_SSH=true
 ask_yn "Install Docker (native Engine on Linux or inside WSL)?" && DO_DOCKER=true
 ask_yn "Install Ollama?" && DO_OLLAMA=true
 ask_yn "Install the Logitech G560 Linux GUI app?" && DO_G560=true
+ask_yn "Set up Guitar Pro 8 (Wine)?" && DO_GUITAR_PRO=true
 
 # --- Section: repos ----------------------------------------------------------
 # Fedora has no PPAs. dnf-plugins-core gives us `dnf config-manager`, RPM
@@ -209,6 +217,16 @@ section_install_packages() {
 	echo "  dhalucario/keynav COPR. Uncomment the two lines below in the script if you want it.)"
 	# sudo dnf -y copr enable dhalucario/keynav
 	# dnf_install_all keynav
+}
+
+# --- Section: Wine ------------------------------------------------------------
+# Always installed (not opt-in). Fedora's Wine 11 is WoW64, so 32-bit Windows
+# installers run in a 64-bit prefix without i386 packages. winetricks pulls in
+# what it needs (cabextract, etc.); wine-dxvk provides Vulkan-based D3D9-11.
+
+section_wine() {
+	dnf_install_all wine winetricks wine-dxvk icoutils
+	wine --version || echo "  !! wine failed to run after install, continuing..." >&2
 }
 
 # --- Section (optional): Microsoft fonts ------------------------------------
@@ -499,11 +517,18 @@ section_chsh() {
 	chsh -s "$(which zsh)" || echo "  !! chsh failed (already zsh? needs a password prompt?), continuing..." >&2
 }
 
+# --- Section (optional): Guitar Pro 8 -----------------------------------------
+
+section_guitar_pro() {
+	bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/MatthewWid/dotfiles/refs/heads/master/dotfiles/install/sections/guitar-pro.section.sh | bash'
+}
+
 # --- Run everything -------------------------------------------------------------
 
 run_section "Enabling extra repositories" section_enable_repos
 run_section "Updating packages" section_update_packages
 $DO_BASE_PACKAGES && run_section "Installing packages" section_install_packages
+run_section "Installing Wine" section_wine
 $DO_FONTS && run_section "Installing Microsoft fonts" section_install_msfonts
 $DO_ZSH && run_section "Installing Oh My Zsh" section_ohmyzsh
 $DO_ZSH && run_section "Installing zsh theme" section_zsh_theme
@@ -528,6 +553,7 @@ run_section "Fetching dotfiles and scripts" section_dotfiles
 $DO_NVIM_PLUGINS && run_section "Installing NeoVim plugins" section_neovim_plugins
 $DO_TMUX_PLUGINS && run_section "Installing tmux plugin manager" section_tmux_plugins
 run_section "Setting zsh as default shell" section_chsh
+$DO_GUITAR_PRO && run_section "Setting up Guitar Pro 8" section_guitar_pro
 
 echo
 echo "== Done! =="

@@ -16,11 +16,19 @@ if ! [[ $REPLY =~ ^[Yy]$ ]]; then
 	exit 0
 fi
 
+ask_yn() {
+	local prompt="$1" reply
+	Q_NUM=$((Q_NUM + 1))
+	read -p "$prompt ($Q_NUM/$Q_TOTAL) (y/n) " -n 1 -r reply
+	echo
+	[[ $reply =~ ^[Yy]$ ]]
+}
+
+Q_NUM=0; Q_TOTAL=2
 echo
-read -p "Install the Logitech G560 Linux GUI app? (y/n) " -n 1 -r
-echo
-DO_G560=false
-[[ $REPLY =~ ^[Yy]$ ]] && DO_G560=true
+DO_G560=false; DO_GUITAR_PRO=false
+ask_yn "Install the Logitech G560 Linux GUI app?" && DO_G560=true
+ask_yn "Set up Guitar Pro 8 (Wine)?" && DO_GUITAR_PRO=true
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -97,6 +105,18 @@ sudo apt-get -y install \
 	dnsutils \
 	redis-tools \
 	ripgrep
+
+# Wine: always installed (not opt-in). Ubuntu 26.04's Wine 10 is WoW64 and runs
+# 32-bit Windows installers on a 64-bit prefix without enabling i386; older
+# releases still need the 32-bit loader for those.
+echo "== Installing Wine =="
+if dpkg --compare-versions "$(. /etc/os-release && echo "$VERSION_ID")" lt 26.04; then
+	sudo dpkg --add-architecture i386
+	sudo apt-get update
+	sudo apt-get -y install wine wine32:i386 winetricks icoutils
+else
+	sudo apt-get -y install wine winetricks icoutils
+fi
 
 # uv: global Python tools, the Neovim Python provider and the G560 installer
 echo "== Installing uv =="
@@ -298,5 +318,12 @@ fi
 # Set zsh as default shell
 echo "== Setting zsh as default shell =="
 chsh -s "$(which zsh)"
+
+# Optional: Guitar Pro 8 (Wine)
+if $DO_GUITAR_PRO; then
+	echo "== Setting up Guitar Pro 8 =="
+	bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/MatthewWid/dotfiles/refs/heads/master/dotfiles/install/sections/guitar-pro.section.sh | bash' \
+		|| echo "  !! Guitar Pro setup failed, continuing..." >&2
+fi
 
 echo "== Done! =="
