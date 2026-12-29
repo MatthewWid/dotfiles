@@ -84,6 +84,10 @@ run() {
 	setup $1 bat/config ~/.config/bat/config & \
 	setup $1 omp/config.yml ~/.omp/agent/config.yml & \
 	setup $1 omp/keybindings.yml ~/.omp/agent/keybindings.yml & \
+	setup $1 .ssh/config ~/.ssh/config & \
+	setup $1 ssh/sshd_config ~/.config/ssh/sshd_config & \
+	setup $1 systemd/droplet-sshd.service ~/.config/systemd/user/droplet-sshd.service & \
+	setup $1 systemd/droplet-tunnel.service ~/.config/systemd/user/droplet-tunnel.service & \
 	wait
 }
 

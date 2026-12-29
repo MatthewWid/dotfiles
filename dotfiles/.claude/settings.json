@@ -13,7 +13,7 @@
   "fileCheckpointingEnabled": true,
   "modelSettings": {
     "claude-sonnet-5": {
-      "effortLevel": "medium"
+      "effortLevel": "low"
     }
   }
 }

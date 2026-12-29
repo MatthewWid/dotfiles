@@ -1,0 +1,13 @@
+[Unit]
+Description=Reverse SSH tunnel to DigitalOcean droplet mwid-sandbox
+Wants=network-online.target droplet-sshd.service
+After=network-online.target droplet-sshd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/zsh -c 'eval "$(grep "^alias doip=" /home/mwx/Dropbox/dotfiles/aliases.zsh)"; eval "exec /usr/bin/ssh -NT -i /home/mwx/.ssh/id_ed25519_tunnel -o IdentitiesOnly=yes -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -R 127.0.0.1:2222:127.0.0.1:2222 tunnel@$$(doip)"'
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

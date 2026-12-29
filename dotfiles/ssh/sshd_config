@@ -1,0 +1,11 @@
+Port 2222
+ListenAddress 127.0.0.1
+HostKey /home/mwx/.ssh/sshd_host_ed25519_key
+PidFile /home/mwx/.config/ssh/sshd.pid
+AuthorizedKeysFile /home/mwx/.ssh/authorized_keys
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitRootLogin no
+AllowUsers mwx
+UsePAM yes

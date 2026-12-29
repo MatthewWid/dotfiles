@@ -1,0 +1,12 @@
+[Unit]
+Description=User-mode SSH server for reverse tunnel access (loopback only)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/sshd -D -e -f /home/mwx/.config/ssh/sshd_config
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
