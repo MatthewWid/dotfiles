@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/sbin/sshd -D -e -f /home/mwx/.config/ssh/sshd_config
+ExecStart=/usr/sbin/sshd -D -e -f %h/.config/ssh/sshd_config
 Restart=on-failure
 RestartSec=5
 
